@@ -1,0 +1,33 @@
+name: Isolated FUSE fixture validation
+on:
+  push:
+    branches: [experiment/fuse-fixture-validation]
+permissions:
+  contents: read
+jobs:
+  fixture-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 48b359f59fb58b7d679594d42dadaa205fd2e62c
+          persist-credentials: false
+      - name: Build and test pinned source
+        run: |
+          set -euo pipefail
+          cargo build --workspace --locked --release
+          cargo test --workspace --locked
+      - name: Verify unprivileged FUSE prerequisites
+        run: |
+          set -euo pipefail
+          test -c /dev/fuse
+          test -r /dev/fuse
+          test -w /dev/fuse
+          command -v fusermount3
+      - name: Single-server fixture
+        run: timeout 180 bash examples/fuse-single/run.sh
+      - name: Multiple-server fixture
+        run: timeout 180 bash examples/fuse-multi/run.sh
+      - name: Linux mount integration test
+        run: timeout 300 cargo test --locked -p mcpfs-fusefs --test linux_mount -- --ignored
